@@ -3,14 +3,16 @@ import { cookies } from "next/headers";
 import { createHash, createHmac, scryptSync, timingSafeEqual } from "crypto";
 
 // Users come from the PORTAL_USERS environment variable (set in Vercel):
-//   PORTAL_USERS="mufeez@gmail.com:12345678, ali@site.com:scrypt$<salt>$<hash>"
+//   PORTAL_USERS="mufeez@gmail.com:12345678, ali@site.com:scrypt$<salt>$<hash>, sara@gmail.com"
 // Passwords may be plain or scrypt hashes (create one with: npm run hash-password -- <password>).
+// An email with no password can only sign in with Google.
 // In local development, a demo user is used when PORTAL_USERS is not set.
 const RAW = process.env.PORTAL_USERS || (process.env.NODE_ENV === "production" ? "" : "mufeez@gmail.com:12345678");
-const USERS = new Map(RAW.split(/[,\n]/).map((u) => u.trim()).filter((u) => u.includes(":")).map((u) => {
+const USERS = new Map(RAW.split(/[,\n]/).map((u) => u.trim()).filter((u) => u.includes("@")).map((u) => {
   const i = u.indexOf(":");
-  return [u.slice(0, i).trim().toLowerCase(), u.slice(i + 1).trim()] as const;
+  return i < 0 ? [u.toLowerCase(), ""] as const : [u.slice(0, i).trim().toLowerCase(), u.slice(i + 1).trim()] as const;
 }));
+export const isUser = (email: string) => USERS.has(email.trim().toLowerCase());
 export const authConfigured = USERS.size > 0;
 
 // Signing key: AUTH_SECRET if set, otherwise derived from the (secret) user list.
@@ -28,13 +30,14 @@ function checkPassword(stored: string, given: string) {
 }
 
 export type Session = { email: string; exp: number };
+export const newSession = (email: string): Session => ({ email: email.trim().toLowerCase(), exp: Math.floor(Date.now() / 1000) + MAX_AGE });
 const sign = (data: string) => createHmac("sha256", KEY).update(data).digest("base64url");
 
 export function verifyLogin(email: string, password: string): Session | null {
   const id = email.trim().toLowerCase(), stored = USERS.get(id);
   // Always run a comparison so response time does not reveal which emails exist.
-  const ok = checkPassword(stored ?? "scrypt$00$00", password);
-  return ok && stored ? { email: id, exp: Math.floor(Date.now() / 1000) + MAX_AGE } : null;
+  const ok = checkPassword(stored || "scrypt$00$00", password);
+  return ok && stored ? newSession(id) : null;
 }
 
 export async function saveSession(s: Session | null) {

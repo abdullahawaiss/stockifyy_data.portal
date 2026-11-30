@@ -22,6 +22,8 @@ Set one environment variable (Settings → Environment Variables), then redeploy
 | `AUTH_SECRET` (optional) | any long random text |
 
 Without `PORTAL_USERS` nobody can sign in on the live site.
+
+**Continue with Google (optional):** create an OAuth client (Web application) in Google Cloud Console → APIs & Services → Credentials, with redirect URI `https://stockifyy-data-portal.vercel.app/api/auth/google/callback`, then add `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in Vercel. The Google button appears automatically. Only emails in `PORTAL_USERS` get in; list an email without `:password` to allow Google sign-in only (e.g. `sara@gmail.com`).
 To avoid storing a plain password, run `npm run hash-password -- "StrongPass1"` and use the output: `ali@site.com:scrypt$...`.
 
 ## Pages
