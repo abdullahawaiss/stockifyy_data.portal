@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useApi, Logo, Tabs, Loading } from "@/components/ui";
 import { squarify, heat } from "@/components/charts";
 import { useStatus } from "@/components/market-clock";
@@ -19,6 +19,15 @@ export default function Heatmap() {
   const [time, setTime] = useState("");
   useEffect(() => setTime(new Date().toLocaleTimeString("en-US", { timeZone: "Asia/Karachi", hour: "numeric", minute: "2-digit" })), [data]);
   const all = useMemo(() => (data?.quotes ?? []).filter((q) => q.price > 0), [data]);
+  // Real pixel size of the map, so labels only show when they fit.
+  const box = useRef<HTMLDivElement>(null);
+  const [px, setPx] = useState({ w: W, h: H });
+  useEffect(() => {
+    const el = box.current; if (!el) return;
+    const ro = new ResizeObserver(() => setPx({ w: el.clientWidth, h: el.clientHeight }));
+    ro.observe(el); return () => ro.disconnect();
+  }, [data]);
+  const sx = px.w / W, sy = px.h / H;
 
   const tiles = useMemo(() => {
     const qs = all.filter((q) => q.indexKeys?.includes(idx) && q.volume > 0);
@@ -35,7 +44,7 @@ export default function Heatmap() {
     const qs = all.filter((q) => (perfIdx === "ALL" || q.indexKeys?.includes(perfIdx)) && q.volume > 0);
     const m = new Map<string, Quote[]>();
     for (const q of qs) { const s = SECTORS[q.sector] ?? "Other"; m.set(s, [...(m.get(s) ?? []), q]); }
-    return [...m].map(([name, st]) => ({ name, st, pct: st.reduce((a, q) => a + q.changePct, 0) / st.length, up: st.filter((q) => q.changePct > 0).length, dn: st.filter((q) => q.changePct < 0).length }));
+    return [...m].filter(([, st]) => st.length >= 2).map(([name, st]) => ({ name, st, pct: st.reduce((a, q) => a + q.changePct, 0) / st.length, up: st.filter((q) => q.changePct > 0).length, dn: st.filter((q) => q.changePct < 0).length }));
   }, [all, perfIdx]);
   const leaders = perf.filter((s) => s.pct >= 0).sort((a, b) => b.pct - a.pct), losers = perf.filter((s) => s.pct < 0).sort((a, b) => a.pct - b.pct);
   const maxAbs = Math.max(...perf.map((s) => Math.abs(s.pct)), 0.0001);
@@ -66,7 +75,7 @@ export default function Heatmap() {
       <p className="sec mt-3 flex flex-wrap items-center gap-2 text-[11px]">Change %: {LEGEND.map(([l, v]) => <span key={l} className="flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-sm" style={{ background: heat(v) }} />{l}</span>)}<span className="muted">· Box size = volume</span></p>
 
       {!data ? <div className="mt-2"><Loading h={540} /></div> : (
-        <div className="relative mt-2 w-full overflow-hidden rounded-lg" style={{ aspectRatio: `${W}/${H}`, minHeight: 360 }}>
+        <div ref={box} className="relative mt-2 w-full overflow-hidden rounded-lg" style={{ aspectRatio: `${W}/${H}`, minHeight: 360 }}>
           {tiles.map((s) => (
             <div key={s.name} className="absolute" style={{ ...pos(s), outline: "1.5px solid var(--bg-page)", background: view === "Sector View" ? heat(s.pct) : undefined }}>
               {view === "Sector View" ? (
@@ -75,16 +84,16 @@ export default function Heatmap() {
             </div>
           ))}
           {tiles.flatMap((s) => s.kids.map(({ q, ...r }) => {
-            const big = r.w > 60 && r.h > 45;
+            const w = r.w * sx, h = r.h * sy, big = w > 56 && h > 42;
             return (
               <Link key={q.symbol} href={`/stocks/${q.symbol}`} title={`${q.symbol} · ${q.name} · ${(q.changePct * 100).toFixed(2)}%`} className="absolute flex flex-col items-center justify-center overflow-hidden text-center text-white hover:brightness-110"
                 style={{ ...pos(r), background: heat(q.changePct), outline: "1px solid rgba(0,0,0,.15)" }}>
-                {big && r.h > 80 && <Logo sym={q.symbol} size={22} />}
-                {r.w > 22 && r.h > 14 && <b className="max-w-full truncate px-0.5 leading-tight" style={{ fontSize: big ? 13 : 8 }}>{q.symbol}</b>}
+                {big && h > 80 && w > 50 && <Logo sym={q.symbol} size={22} />}
+                {w > 26 && h > 14 && <b className="max-w-full truncate px-0.5 leading-tight" style={{ fontSize: big ? 13 : 8 }}>{q.symbol}</b>}
                 {big && <span className="text-[10px]">{q.changePct >= 0 ? "+" : ""}{(q.changePct * 100).toFixed(2)}%</span>}
               </Link>);
           }))}
-          {view === "Combined View" && tiles.filter((s) => s.h > 40).map((s) => <span key={s.name} className="pointer-events-none absolute z-10 max-w-full truncate rounded-sm bg-black/55 px-1 text-[9px] font-semibold text-white" style={{ left: `calc(${(s.x / W) * 100}% + 3px)`, top: `calc(${(s.y / H) * 100}% + 2px)`, maxWidth: `${(s.w / W) * 100}%` }}>{s.name}</span>)}
+          {view === "Combined View" && tiles.filter((s) => s.h * sy > 40 && s.w * sx > 40).map((s) => <span key={s.name} className="pointer-events-none absolute z-10 max-w-full truncate rounded-sm bg-black/55 px-1 text-[9px] font-semibold text-white" style={{ left: `calc(${(s.x / W) * 100}% + 3px)`, top: `calc(${(s.y / H) * 100}% + 2px)`, maxWidth: `${(s.w / W) * 100}%` }}>{s.name}</span>)}
         </div>
       )}
       <p className="sec mt-3 text-sm">Grouped by sector · Box size = trading volume · Click any stock to open detail · Refreshes every 5 min</p>

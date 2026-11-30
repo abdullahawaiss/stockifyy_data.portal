@@ -70,7 +70,7 @@ export default function Dashboard() {
           {cur && <div className="text-right"><b className="text-lg tabular-nums">{num(cur.current)}</b>
             <p className={`text-sm ${cur.change >= 0 ? "up" : "down"}`}>{sign(cur.change)} ({pct(cur.changePct * 100)})</p></div>}
         </div>
-        <AreaChart points={series.map((b) => b.close)} labels={series.map((b) => new Date(b.time * 1000).toLocaleTimeString("en-US", { timeZone: "Asia/Karachi", hour: "2-digit", minute: "2-digit" }))} />
+        <AreaChart up={cur ? cur.change >= 0 : undefined} points={series.map((b) => b.close)} labels={series.map((b) => new Date(b.time * 1000).toLocaleTimeString("en-US", { timeZone: "Asia/Karachi", hour: "2-digit", minute: "2-digit" }))} />
       </div>
 
       <div className="card mt-4 overflow-hidden">

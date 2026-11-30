@@ -31,7 +31,10 @@ function StockSearch() {
   const router = useRouter();
   const quotes = useApi<{ quotes: Quote[] }>("/api/market/quotes", 0).data?.quotes ?? [];
   const [q, setQ] = useState("");
-  const hits = q.trim() ? quotes.filter((x) => x.symbol.includes(q.toUpperCase()) || x.name.toLowerCase().includes(q.toLowerCase())).slice(0, 8) : [];
+  const Q = q.trim().toUpperCase();
+  const rank = (s: string) => (s === Q ? 0 : s.startsWith(Q) ? 1 : 2);
+  const hits = Q ? quotes.filter((x) => x.symbol.includes(Q) || x.name.toUpperCase().includes(Q))
+    .sort((a, b) => rank(a.symbol) - rank(b.symbol) || a.symbol.length - b.symbol.length).slice(0, 8) : [];
   return (
     <div className="relative mt-5">
       <label className="card relative block"><Search size={15} className="muted absolute left-3.5 top-1/2 -translate-y-1/2" />

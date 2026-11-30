@@ -2,7 +2,7 @@
 import { useState, type ReactNode } from "react";
 
 /** Responsive area/line chart with hover read-out. */
-export function AreaChart({ points, labels, height = 280, fmt = (v: number) => v.toFixed(2) }: { points: number[]; labels?: string[]; height?: number; fmt?: (v: number) => string }) {
+export function AreaChart({ points, labels, height = 280, fmt = (v: number) => v.toFixed(2), up: upProp }: { points: number[]; labels?: string[]; height?: number; fmt?: (v: number) => string; up?: boolean }) {
   const [hover, setHover] = useState<number | null>(null);
   if (points.length < 2) return <div className="muted flex items-center justify-center text-sm" style={{ height }}>No intraday data yet</div>;
   const W = 1000, H = height, pad = 8;
@@ -10,7 +10,7 @@ export function AreaChart({ points, labels, height = 280, fmt = (v: number) => v
   const x = (i: number) => (i / (points.length - 1)) * W;
   const y = (v: number) => pad + (1 - (v - min) / span) * (H - pad * 2);
   const line = points.map((v, i) => `${i ? "L" : "M"}${x(i)},${y(v)}`).join("");
-  const up = points[points.length - 1] >= points[0];
+  const up = upProp ?? points[points.length - 1] >= points[0];
   const c = up ? "var(--up)" : "var(--down)";
   return (
     <div className="relative" style={{ height }}>
@@ -64,9 +64,9 @@ export function Donut({ slices, size = 320, center, active, onPick }: { slices: 
           return <path key={s.key} d={arc(a1, a2, on ? R - 2 : R - 10, r)} fill={s.color} opacity={active && !on ? 0.45 : 1}
             className="cursor-pointer transition-all" onClick={() => onPick?.(s.key)}><title>{s.label}</title></path>;
         })}
-        <circle cx={R} cy={R} r={r - 8} fill="var(--bg-card)" stroke="var(--bg-border)" />
+        <circle cx={R} cy={R} r={r - 8} fill="var(--bg-card)" stroke="var(--bg-border)" pointerEvents="none" />
       </svg>
-      <div className="absolute inset-0 flex flex-col items-center justify-center text-center">{center}</div>
+      <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">{center}</div>
     </div>
   );
 }

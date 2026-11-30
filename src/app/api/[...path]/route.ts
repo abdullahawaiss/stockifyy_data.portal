@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { unstable_cache } from "next/cache";
-import { getSession, upstream, type Session } from "@/lib/auth";
+import { getSession, saveSession, upstream, type Session } from "@/lib/auth";
 
 // Only these upstream endpoints may be reached through the proxy.
 const ALLOWED = /^(market\/[A-Za-z0-9_-]+(\/overview)?|stock\/[A-Za-z0-9_-]+\/(intraday|profile|peers|statement|announcements|insider|news|payouts)|watchlist|proxy\/pdf)$/;
@@ -41,16 +41,18 @@ async function handle(req: NextRequest, { params }: { params: Promise<{ path: st
   try {
     if (seconds) {
       const r = await unstable_cache(() => fetchUp(target, session), ["up", target], { revalidate: seconds })();
-      return new NextResponse(r.body, { headers: { "content-type": r.type, "cache-control": `private, max-age=${Math.min(seconds, 15)}` } });
+      return new NextResponse(r.body, { headers: { "content-type": r.type, "cache-control": "private, no-store" } });
     }
     const res = await upstream(target, session, {
       method: req.method,
       headers: req.method === "GET" ? {} : { "content-type": "application/json" },
       body: req.method === "GET" ? undefined : await req.text(),
     });
+    if (res.status === 401) { await saveSession(null); return json("Unauthorized", 401); }
     return new NextResponse(await res.arrayBuffer(), { status: res.status, headers: { "content-type": res.headers.get("content-type") || "application/json", "cache-control": "private, no-store" } });
   } catch (e) {
     const code = Number((e as Error).message);
+    if (code === 401) { await saveSession(null); return json("Unauthorized", 401); }
     return json("Data service unavailable", code >= 400 && code < 600 ? code : 502);
   }
 }

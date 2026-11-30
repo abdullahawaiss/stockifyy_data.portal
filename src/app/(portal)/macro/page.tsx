@@ -55,6 +55,11 @@ const Stat = ({ l, v, s, c }: { l: string; v: string; s: string; c?: string }) =
 );
 const Note = ({ children }: { children: ReactNode }) => <p className="sec mt-3 flex items-center gap-1.5 text-[11px]"><Info size={11} />{children}</p>;
 
+const pkt = (d: string) => {
+  const t = new Date(d), z = { timeZone: "Asia/Karachi" } as const;
+  return `${t.toLocaleDateString("en-GB", { ...z, day: "2-digit", month: "short", year: "numeric" }).replace(/ /g, "-")}, ${t.toLocaleTimeString("en-US", { ...z, hour: "numeric", minute: "2-digit" }).toLowerCase()}`;
+};
+
 export default function MacroPage() {
   const m = useApi<Macro>("/api/market/macro", 300_000).data;
   const kse = useApi<{ indices: Index[] }>("/api/market/indices", 60_000).data?.indices.find((i) => i.key === "KSE100");
@@ -101,7 +106,7 @@ export default function MacroPage() {
     <>
       <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
         <div><h1 className="text-xl font-bold">Pakistan Macro Dashboard</h1><p className="sec text-sm">IMF · SBP · PKR · Oil · Inflation — all in one place</p></div>
-        <div className="sec flex items-center gap-2 text-xs"><RefreshCw size={12} />Updated: {m ? new Date(m.fetchedAt).toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", hour12: true }).replace(/ /g, "-").replace(",-", ", ").replace(/-(\d+:)/, " $1") : "—"}
+        <div className="sec flex items-center gap-2 text-xs"><RefreshCw size={12} />Updated: {m ? pkt(m.fetchedAt) : "—"}
           <span className="up rounded-full px-2 py-0.5 font-semibold" style={{ background: "rgba(22,163,74,.1)" }}>● 9 Live</span></div>
       </div>
 
