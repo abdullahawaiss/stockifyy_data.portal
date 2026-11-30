@@ -15,6 +15,10 @@ For production: `npm run build && npm start` (port 3000).
 
 `.env.local` is optional — see `.env.example` (all values have safe defaults).
 
+**Limit who can sign in:** set `ALLOWED_EMAILS=a@x.com,b@y.com` (in Vercel → Settings → Environment Variables). Empty = every Stockifyy account can sign in.
+
+**Macro figures** (SBP rate, CPI, reserves, IMF, MPC calendar) are not available from the data API — update them in the `MANUAL FIGURES` block at the top of `src/app/(portal)/macro/page.tsx`.
+
 ## Pages
 
 | Route | Page |

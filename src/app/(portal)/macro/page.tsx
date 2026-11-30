@@ -8,7 +8,21 @@ import { num, isShariah, type Index, type Quote } from "@/lib/market";
 type Pt = { value: number; change: number } | null;
 type Macro = { usdPkr: Pt; wti: Pt; gold: Pt; brent: Pt; fetchedAt: string };
 
-// ── Reference data (SBP, IMF, PBS publications) ──
+// ════════════════════════════════════════════════════════════════════════════
+// MANUAL FIGURES — update these when SBP / PBS / IMF publish new numbers.
+// (Live values — KSE-100, USD/PKR, Gold, WTI and stock prices — update by themselves.)
+// ════════════════════════════════════════════════════════════════════════════
+const RATE = { value: "12.00%", effective: "Effective Oct 27, 2026", last: "+50bps", lastNote: "Hike · MPC Oct 26, 2026 (9–1 vote)", lastUp: true, card: "MPC Oct 26, 2026 — Hike 50bps", corridor: "11%–13%", corridorNote: "Rate corridor: 11.00%–13.00%." };
+const CARDS = {
+  cpi: ["9.60%", "PBS — Oct 2026 YoY (Sep: 10.3%)"],
+  forex: ["$21.6B", "SBP holdings — Nov 26"],
+  currentAccount: ["−$0.85B", "SBP — Jul–Oct FY27 deficit (Oct: +$39M surplus)"],
+  gdp: ["3.70%", "Real GDP growth — latest estimate"],
+  remittances: ["$3.9B", "SBP — Oct 2026 workers' remittances (USD bn)"],
+};
+const ALERT = { title: "IMF 4th EFF Review — Staff-Level Agreement Reached, ~$1.0B Pending Board Approval", text: "Banking, Cement, and Fertilizer stocks historically rally on tranche approvals. SBP reserves at $21.57B (Nov 6, 2026) — supported by IMF and other inflows." };
+const RESERVES_NOTE = "Source: SBP weekly liquid FX reserves (latest week ended Nov 06, 2026).";
+// MPC calendar: [meeting date, statement, briefing, press conf., minutes, MPR]. Add the next fiscal year's rows when SBP publishes them.
 const IMF = [
   { t: "Approval", amt: 1, date: "Sep 2024", s: "received", note: "Board approved EFF" },
   { t: "1st Review", amt: 1, date: "May 2025", s: "received", note: "Board completed review" },
@@ -76,14 +90,14 @@ export default function MacroPage() {
   const cards: [ReactNode, string, ReactNode, ReactNode, string][] = [
     [<TrendingUp key="i" size={20} />, "KSE-100", kse ? num(kse.current) : "—", kse ? live(kse.changePct * 100) : "", "g"],
     [<DollarSign key="i" size={20} />, "USD / PKR", usd ? num(usd) : "—", "Live — open.er-api.com", "o"],
-    [<Landmark key="i" size={20} />, "SBP Policy Rate", "12.00%", "MPC Oct 26, 2026 — Hike 50bps", "o"],
-    [<Percent key="i" size={20} />, "CPI Inflation", "9.60%", "PBS — Oct 2026 YoY (Sep: 10.3%)", "o"],
+    [<Landmark key="i" size={20} />, "SBP Policy Rate", RATE.value, RATE.card, "o"],
+    [<Percent key="i" size={20} />, "CPI Inflation", CARDS.cpi[0], CARDS.cpi[1], "o"],
     [<TrendingUp key="i" size={20} />, "Gold (per oz)", m?.gold ? "$" + num(m.gold.value) : "—", m?.gold ? <>{live(m.gold.change)} · ≈ Rs {num(m.gold.value * usd * 0.375, 0)} per tola</> : "", "g"],
     [<TrendingUp key="i" size={20} />, "WTI Crude", m?.wti ? "$" + num(m.wti.value) : "—", m?.wti ? live(m.wti.change) : "", "g"],
-    [<Wallet key="i" size={20} />, "Forex Reserves", "$21.6B", "SBP holdings — Nov 26", "o"],
-    [<ArrowLeftRight key="i" size={20} />, "Current Account", "−$0.85B", "SBP — Jul–Oct FY27 deficit (Oct: +$39M surplus)", "r"],
-    [<TrendingUp key="i" size={20} />, "GDP Growth", "3.70%", "Real GDP growth — latest estimate", "o"],
-    [<Send key="i" size={20} />, "Remittances", "$3.9B", "SBP — Oct 2026 workers' remittances (USD bn)", "o"],
+    [<Wallet key="i" size={20} />, "Forex Reserves", CARDS.forex[0], CARDS.forex[1], "o"],
+    [<ArrowLeftRight key="i" size={20} />, "Current Account", CARDS.currentAccount[0], CARDS.currentAccount[1], CARDS.currentAccount[0].startsWith("−") ? "r" : "g"],
+    [<TrendingUp key="i" size={20} />, "GDP Growth", CARDS.gdp[0], CARDS.gdp[1], "o"],
+    [<Send key="i" size={20} />, "Remittances", CARDS.remittances[0], CARDS.remittances[1], "o"],
   ];
   const tint = { g: ["rgba(22,163,74,.12)", "var(--up)"], o: ["rgba(254,165,0,.14)", "var(--brand)"], r: ["rgba(220,38,38,.12)", "var(--down)"] } as const;
 
@@ -121,14 +135,14 @@ export default function MacroPage() {
 
       <div className="mt-5 flex items-start gap-3 rounded-xl border p-4" style={{ background: "rgba(254,165,0,.08)", borderColor: "rgba(254,165,0,.35)" }}>
         <AlertCircle size={16} className="brand mt-0.5" />
-        <div><p className="brand font-semibold">IMF 4th EFF Review — Staff-Level Agreement Reached, ~$1.0B Pending Board Approval</p>
-          <p className="sec text-xs">Banking, Cement, and Fertilizer stocks historically rally on tranche approvals. SBP reserves at $21.57B (Nov 6, 2026) — supported by IMF and other inflows.</p></div>
+        <div><p className="brand font-semibold">{ALERT.title}</p>
+          <p className="sec text-xs">{ALERT.text}</p></div>
       </div>
 
       <Section icon={<Shield size={16} />} title="IMF Program Tracker" sub="Extended Fund Facility (EFF) · $7.0B · Sep 2024 – 2027">
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <Stat l="Total Program" v="$7.0B" s="EFF commitment" /><Stat l="Disbursed" v={`~$${disbursed.toFixed(1)}B`} s="4 of 7 tranches" c="var(--up)" />
-          <Stat l="Remaining" v={`~$${(7 - disbursed).toFixed(1)}B`} s="3 tranches left" c="var(--brand)" /><Stat l="Program End" v="Late 2027" s="37-month EFF" />
+          <Stat l="Total Program" v="$7.0B" s="EFF commitment" /><Stat l="Disbursed" v={`~$${disbursed.toFixed(1)}B`} s={`${IMF.filter((t) => t.s === "received").length} of ${IMF.length} tranches`} c="var(--up)" />
+          <Stat l="Remaining" v={`~$${(7 - disbursed).toFixed(1)}B`} s={`${IMF.filter((t) => t.s !== "received").length} tranches left`} c="var(--brand)" /><Stat l="Program End" v="Late 2027" s="37-month EFF" />
         </div>
         <div className="mt-5 flex justify-between text-xs"><b>Disbursement Progress</b><b className="up">~${disbursed.toFixed(1)}B of $7.0B — {Math.round((disbursed / 7) * 100)}%</b></div>
         <div className="mt-2 flex h-2 overflow-hidden rounded-full" style={{ background: "var(--bg-border)" }}>
@@ -151,8 +165,8 @@ export default function MacroPage() {
 
       <Section icon={<Calendar size={16} />} title="SBP Policy Rate History" sub="Monetary Policy Committee · FY27">
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <Stat l="Current Rate" v="12.00%" s="Effective Oct 27, 2026" /><Stat l="Last Decision" v="+50bps" s="Hike · MPC Oct 26, 2026 (9–1 vote)" c="var(--down)" />
-          <Stat l="Next MPC" v={next ? mdate(next[0]) : "—"} s={`${days} days away`} c="var(--brand)" /><Stat l="Rate Corridor" v="11%–13%" s="Floor · Ceiling (O/N repo)" />
+          <Stat l="Current Rate" v={RATE.value} s={RATE.effective} /><Stat l="Last Decision" v={RATE.last} s={RATE.lastNote} c={RATE.lastUp ? "var(--down)" : "var(--up)"} />
+          <Stat l="Next MPC" v={next ? mdate(next[0]) : "—"} s={next ? (days === 0 ? "Today" : `${days} day${days === 1 ? "" : "s"} away`) : "Calendar update needed"} c="var(--brand)" /><Stat l="Rate Corridor" v={RATE.corridor} s="Floor · Ceiling (O/N repo)" />
         </div>
         <p className="label mt-6 !text-[11px]">FY27 MPC Calendar & Communications</p>
         <div className="mt-3 overflow-x-auto rounded-xl border" style={{ borderColor: "var(--bg-border)" }}>
@@ -163,7 +177,7 @@ export default function MacroPage() {
                 {r.slice(1).map((c, i) => <td key={i} className="sec">{c}</td>)}
               </tr>); })}</tbody></table>
         </div>
-        <Note>Dates from SBP&apos;s FY27 advance MPC calendar. Rate corridor: 11.00%–13.00%.</Note>
+        <Note>Dates from SBP&apos;s FY27 advance MPC calendar. {RATE.corridorNote}</Note>
       </Section>
 
       <Section icon={<Building2 size={16} />} title="Foreign Reserves Monitor" sub="SBP weekly data — USD billions">
@@ -181,7 +195,7 @@ export default function MacroPage() {
             <g key={i}><rect x={x} y={180 - t * 6} width={48} height={(t - s) * 6} fill={lastBar ? "#94a3b8" : "#cbd5e1"} /><rect x={x} y={180 - s * 6} width={48} height={s * 6} fill={lastBar ? "#fea500" : "#fed27a"} />
               <text x={x + 24} y={196} fontSize={10} textAnchor="middle" fill="var(--text-muted)">{MONTHS[i]}</text><title>{`${MONTHS[i]}: SBP $${s}B · Banks $${(t - s).toFixed(2)}B`}</title></g>); })}
         </svg>
-        <Note>Source: SBP weekly liquid FX reserves (latest week ended Nov 06, 2026).</Note>
+        <Note>{RESERVES_NOTE}</Note>
       </Section>
 
       <Section icon={<ArrowLeftRight size={16} />} title="Rupee Impact Analysis" sub="Who gains and who loses when the rupee weakens">

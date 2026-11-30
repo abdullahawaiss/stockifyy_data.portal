@@ -107,6 +107,8 @@ export function Peers({ sym, o, fund }: { sym: string; o: Overview; fund: Statem
 }
 
 // ── Compare Sector ──
+// For these metrics a smaller value is better (cheaper valuation / less debt).
+const LOWER_BETTER = /price earnings|price\/book|price to sales|debt/i;
 export function Compare({ sym, sector }: { sym: string; sector: string }) {
   const peers = usePeers(sym, sector) ?? [];
   const [picked, setPicked] = useState<string[]>([]), [q, setQ] = useState(""), [metrics, setMetrics] = useState<string[]>([]), [open, setOpen] = useState(false);
@@ -142,9 +144,9 @@ export function Compare({ sym, sector }: { sym: string; sector: string }) {
           className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold ${metrics.includes(m) ? "grad border-transparent" : "sec"}`} style={{ borderColor: metrics.includes(m) ? undefined : "var(--bg-border)" }}>{m}</button>)}</div>
         <button disabled={!picked.length || busy} onClick={run} className="grad mt-5 w-full rounded-xl py-2.5 font-bold disabled:opacity-40">{busy ? "Comparing…" : "Compare Sector"}</button>
       </Card>
-      {result && <Card title="Comparison · TTM">
+      {result && <Card title="Comparison · TTM" right={<span className="sec text-[11px]"><span className="up font-bold">Green</span> = best in group</span>}>
         <div className="overflow-x-auto"><table className="tbl"><thead><tr><th className="th">Metric</th>{result.syms.map((s) => <th key={s} className="th text-right"><span className="inline-flex items-center gap-2"><Logo sym={s} size={18} />{s}</span></th>)}</tr></thead>
-          <tbody>{shown.map((m) => { const vals = result.data.map((d) => d?.fields.find((f) => f.label === m)?.values[0] ?? null); const best = Math.max(...vals.filter((v): v is number => v != null));
+          <tbody>{shown.map((m) => { const vals = result.data.map((d) => d?.fields.find((f) => f.label === m)?.values[0] ?? null); const nums = vals.filter((v): v is number => v != null && (!LOWER_BETTER.test(m) || v > 0)); const best = LOWER_BETTER.test(m) ? Math.min(...nums) : Math.max(...nums);
             return <tr key={m}><td className="font-medium">{m}</td>{vals.map((v, i) => <td key={i} className={`text-right ${v === best && vals.length > 1 ? "up font-bold" : ""}`}>{v == null ? "—" : Math.abs(v) >= 1e5 ? compact(v) : num(v)}</td>)}</tr>; })}</tbody></table></div>
       </Card>}
     </div>

@@ -6,9 +6,7 @@ const PUBLIC = ["/login", "/register", "/forgot-password", "/auth/callback"];
 export function proxy(req: NextRequest) {
   const { pathname, search } = req.nextUrl;
   const signedIn = req.cookies.has("sfy_session");
-  if (PUBLIC.includes(pathname)) {
-    return signedIn && pathname !== "/auth/callback" ? NextResponse.redirect(new URL("/dashboard", req.url)) : NextResponse.next();
-  }
+  if (PUBLIC.includes(pathname)) return NextResponse.next(); // never bounce back: a stale cookie must still be able to log in again
   if (!signedIn) {
     const url = new URL("/login", req.url);
     if (pathname !== "/") url.searchParams.set("next", pathname + search);

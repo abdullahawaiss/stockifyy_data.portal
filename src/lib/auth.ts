@@ -7,6 +7,10 @@ const ANON_KEY = process.env.SUPABASE_ANON_KEY || "eyJhbGciOiJIUzI1NiIsInR5cCI6I
 export const API_URL = process.env.STOCKIFYY_API_URL || "https://portal.stockifyy.com";
 
 export const COOKIE = "sfy_session";
+
+/** Optional access list: ALLOWED_EMAILS="a@x.com,b@y.com". Empty = every Stockifyy account may sign in. */
+const ALLOWED = (process.env.ALLOWED_EMAILS || "").split(",").map((e) => e.trim().toLowerCase()).filter(Boolean);
+export const isAllowed = (email?: string) => !ALLOWED.length || ALLOWED.includes((email || "").toLowerCase());
 const PROJECT_REF = new URL(SUPABASE_URL).hostname.split(".")[0];
 
 export type Session = { access_token: string; refresh_token: string; expires_at: number; user: { id: string; email: string } };
@@ -68,7 +72,8 @@ export async function saveSession(s: Session | null) {
 /** Current session. In route handlers pass refresh=true to renew an expiring access token. */
 export async function getSession(refresh = false): Promise<Session | null> {
   const s = readSession((await cookies()).get(COOKIE)?.value);
-  if (!s || !refresh) return s;
+  if (!s || !isAllowed(s.user.email)) return null;
+  if (!refresh) return s;
   if (s.expires_at - 60 > Date.now() / 1000) return s;
   try {
     const fresh = await auth.refresh(s.refresh_token);

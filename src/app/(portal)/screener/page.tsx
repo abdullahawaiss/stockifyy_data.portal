@@ -7,7 +7,6 @@ import { compact, isRight, num, type Quote } from "@/lib/market";
 type F = { minPrice: string; maxPrice: string; minEps: string; maxPE: string; minDps: string; onlyXDiv: boolean };
 const EMPTY: F = { minPrice: "", maxPrice: "", minEps: "", maxPE: "", minDps: "", onlyXDiv: false };
 type K = "price" | "changePct" | "volume" | "eps" | "pe" | "dps";
-const PER = 50;
 
 const Field = ({ label, value, set }: { label: string; value: string; set: (v: string) => void }) => (
   <label><span className="label mb-1.5 block !text-[10px]">{label}</span>
@@ -16,7 +15,7 @@ const Field = ({ label, value, set }: { label: string; value: string; set: (v: s
 
 export default function Screener() {
   const { data, loading } = useApi<{ quotes: Quote[] }>("/api/market/screener", 300_000);
-  const [q, setQ] = useState(""), [f, setF] = useState<F>(EMPTY), [page, setPage] = useState(1);
+  const [q, setQ] = useState(""), [f, setF] = useState<F>(EMPTY), [page, setPage] = useState(1), [PER, setPer] = useState(50);
   const [sort, setSort] = useState<{ k: K | ""; asc: boolean }>({ k: "", asc: false });
   const all = data?.quotes ?? [];
   const up = (k: keyof F, v: string | boolean) => { setF({ ...f, [k]: v }); setPage(1); };
@@ -80,7 +79,7 @@ export default function Screener() {
             {!rows.length && <Empty>No stocks match your filters</Empty>}
           </div>
         )}
-        <Pager page={pg} pages={pages} set={setPage} info={`Page ${pg} of ${pages}`} />
+        <Pager page={pg} pages={pages} set={setPage} info={<span className="flex items-center gap-2">Page {pg} of {pages} · Rows<select className="input !w-auto !py-0.5 !text-xs" value={PER} onChange={(e) => { setPer(+e.target.value); setPage(1); }}>{[25, 50, 100].map((n) => <option key={n}>{n}</option>)}</select></span>} />
       </div>
     </>
   );
