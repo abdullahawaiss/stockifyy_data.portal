@@ -1,7 +1,6 @@
 "use client";
-import Link from "next/link";
 import { useState } from "react";
-import { Mail, Lock, Eye, EyeOff, User, Activity, LayoutGrid, FileText, Star, ShieldCheck } from "lucide-react";
+import { Mail, Lock, Eye, EyeOff, Activity, LayoutGrid, FileText, Star, ShieldCheck } from "lucide-react";
 import { Logo } from "./ui";
 
 // Snapshot of annual fundamentals shown on the sign-in hero (company filings).
@@ -66,56 +65,29 @@ function Hero() {
           })}
         </div>
       </div>
-      <p className="text-[11px] text-slate-500">Market data provided by Capital Stake. For information only — not investment advice.</p>
+      <p className="text-[11px] text-slate-500">Market data from Pakistan Stock Exchange. For information only — not investment advice.</p>
     </section>
   );
 }
-
-type Mode = "login" | "register" | "forgot";
-const TEXT = {
-  login: { h: "Welcome to Stockifyy's Data Portal", p: "Sign in to continue to your market dashboard.", b: "Sign in" },
-  register: { h: "Create your free account", p: "Get live PSX data, watchlists and more.", b: "Create account" },
-  forgot: { h: "Reset your password", p: "We'll email you a secure link to set a new password.", b: "Send reset link" },
-};
 
 async function post(body: object) {
   const r = await fetch("/api/auth", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
   return r.json().catch(() => ({ ok: false, error: "Network error" }));
 }
 
-export default function AuthPage({ mode }: { mode: Mode }) {
-  const [f, setF] = useState({ name: "", email: "", password: "" });
+export default function AuthPage() {
+  const [f, setF] = useState({ email: "", password: "" });
   const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  const t = TEXT[mode];
+  const [err, setErr] = useState("");
 
   async function submit(e: React.FormEvent) {
-    e.preventDefault(); setBusy(true); setMsg(null);
-    const action = mode === "forgot" ? "recover" : mode === "register" ? "signup" : "login";
-    const r = await post({ action, ...f });
-    setBusy(false);
-    if (!r.ok) return setMsg({ ok: false, text: r.error });
-    if (mode === "login") {
-      const next = new URLSearchParams(location.search).get("next");
-      location.href = next && next.startsWith("/") && !next.startsWith("//") ? next : "/dashboard";
-    } else setMsg({ ok: true, text: r.message });
+    e.preventDefault(); setBusy(true); setErr("");
+    const r = await post({ action: "login", ...f });
+    if (!r.ok) { setBusy(false); return setErr(r.error); }
+    const next = new URLSearchParams(location.search).get("next");
+    location.href = next && next.startsWith("/") && !next.startsWith("//") ? next : "/dashboard";
   }
-  async function google() { const r = await post({ action: "google" }); if (r.url) location.href = r.url; }
-
-  const field = (k: keyof typeof f, label: string, Icon: typeof Mail, type = "text", ph = "") => (
-    <label className="block">
-      <span className="mb-1.5 flex justify-between text-sm font-semibold">{label}
-        {k === "password" && mode === "login" && <Link href="/forgot-password" className="brand text-[13px]">Forgot password?</Link>}</span>
-      <span className="relative block">
-        <Icon size={16} className="muted absolute left-3.5 top-1/2 -translate-y-1/2" />
-        <input required type={k === "password" && show ? "text" : type} value={f[k]} placeholder={ph} autoComplete={k === "password" ? (mode === "login" ? "current-password" : "new-password") : k}
-          minLength={k === "password" && mode === "register" ? 8 : undefined}
-          onChange={(e) => setF({ ...f, [k]: e.target.value })} className="input !rounded-xl !py-2.5 !pl-10" />
-        {k === "password" && <button type="button" onClick={() => setShow(!show)} className="muted absolute right-3.5 top-1/2 -translate-y-1/2" aria-label="Show password">{show ? <EyeOff size={16} /> : <Eye size={16} />}</button>}
-      </span>
-    </label>
-  );
 
   return (
     <div className="flex min-h-screen lg:h-screen lg:overflow-hidden">
@@ -124,23 +96,21 @@ export default function AuthPage({ mode }: { mode: Mode }) {
         <form onSubmit={submit} className="my-auto w-full max-w-[380px] space-y-4">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/logo.svg" alt="Stockifyy" width={130} height={37} className="lg:hidden" />
-          <div><h1 className="text-2xl font-extrabold leading-tight">{t.h}</h1><p className="sec mt-1.5 text-sm">{t.p}</p></div>
-          {mode === "register" && field("name", "Full name", User, "text", "Your name")}
-          {field("email", "Email address", Mail, "email", "you@example.com")}
-          {mode !== "forgot" && field("password", "Password", Lock, "password", "Enter your password")}
-          {msg && <p className={`rounded-lg px-3 py-2 text-sm ${msg.ok ? "up" : "down"}`} style={{ background: msg.ok ? "rgba(22,163,74,.08)" : "rgba(220,38,38,.08)" }}>{msg.text}</p>}
-          <button disabled={busy} className="grad w-full rounded-xl py-2.5 font-bold shadow-lg disabled:opacity-60">{busy ? "Please wait…" : t.b}</button>
-          {mode !== "forgot" && <>
-            <div className="muted flex items-center gap-3 text-[11px] font-semibold tracking-wider"><span className="h-px flex-1" style={{ background: "var(--bg-border)" }} />OR CONTINUE WITH<span className="h-px flex-1" style={{ background: "var(--bg-border)" }} /></div>
-            <button type="button" onClick={google} className="btn w-full justify-center !rounded-xl !py-2.5 text-sm">
-              <svg width="18" height="18" viewBox="0 0 48 48"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>
-              Continue with Google
-            </button>
-          </>}
-          <p className="sec text-center text-sm">
-            {mode === "login" ? <>New to Stockifyy? <Link href="/register" className="brand font-semibold">Create a free account</Link></>
-              : <>Already have an account? <Link href="/login" className="brand font-semibold">Sign in</Link></>}
-          </p>
+          <div><h1 className="text-2xl font-extrabold leading-tight">Welcome to Stockifyy&apos;s Data Portal</h1><p className="sec mt-1.5 text-sm">Sign in to continue to your market dashboard.</p></div>
+          <label className="block">
+            <span className="mb-1.5 block text-sm font-semibold">Email address</span>
+            <span className="relative block"><Mail size={16} className="muted absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <input required type="email" autoComplete="email" value={f.email} placeholder="you@example.com" onChange={(e) => setF({ ...f, email: e.target.value })} className="input !rounded-xl !py-2.5 !pl-10" /></span>
+          </label>
+          <label className="block">
+            <span className="mb-1.5 block text-sm font-semibold">Password</span>
+            <span className="relative block"><Lock size={16} className="muted absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <input required type={show ? "text" : "password"} autoComplete="current-password" value={f.password} placeholder="Enter your password" onChange={(e) => setF({ ...f, password: e.target.value })} className="input !rounded-xl !py-2.5 !pl-10" />
+              <button type="button" onClick={() => setShow(!show)} className="muted absolute right-3.5 top-1/2 -translate-y-1/2" aria-label="Show password">{show ? <EyeOff size={16} /> : <Eye size={16} />}</button></span>
+          </label>
+          {err && <p className="down rounded-lg px-3 py-2 text-sm" style={{ background: "rgba(220,38,38,.08)" }}>{err}</p>}
+          <button disabled={busy} className="grad w-full rounded-xl py-2.5 font-bold shadow-lg disabled:opacity-60">{busy ? "Please wait…" : "Sign in"}</button>
+          <p className="sec text-center text-sm">Need access? Contact your Stockifyy administrator.</p>
         </form>
         <p className="muted flex items-center gap-1.5 pt-6 text-xs"><ShieldCheck size={13} />Secure sign-in · Your data is protected and private</p>
       </section>

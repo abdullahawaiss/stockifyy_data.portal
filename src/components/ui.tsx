@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useEffect, useState, useCallback, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight, ArrowUpDown, ArrowDown, ArrowUp, TrendingUp, TrendingDown } from "lucide-react";
-import { logoUrl, isShariah, num, pct, sign, tone } from "@/lib/market";
+import { isShariah, num, pct, sign, tone } from "@/lib/market";
 
 // Browser-side cache shared by all pages: switching pages shows data instantly,
 // identical requests made at the same time are sent only once.
@@ -44,17 +44,12 @@ export function useApi<T>(url: string | null, refreshMs = 0) {
 }
 
 const PALETTE = ["#f59e0b", "#3b82f6", "#10b981", "#8b5cf6", "#ec4899", "#14b8a6", "#ef4444", "#6366f1", "#84cc16", "#f97316"];
+/** Round symbol badge (initials, colour fixed per symbol). */
 export function Logo({ sym, size = 28 }: { sym: string; size?: number }) {
-  const [err, setErr] = useState(false);
-  const url = logoUrl(sym);
   const c = PALETTE[[...sym].reduce((a, ch) => a + ch.charCodeAt(0), 0) % PALETTE.length];
   return (
-    <span className="inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-white"
-      style={{ width: size, height: size, border: `1.5px solid ${url && !err ? "#c7d2fe" : c}` }}>
-      {url && !err
-        // eslint-disable-next-line @next/next/no-img-element
-        ? <img src={url} alt="" width={size * 0.7} height={size * 0.7} onError={() => setErr(true)} style={{ objectFit: "contain", width: "78%", height: "78%" }} />
-        : <span style={{ color: c, fontSize: size * 0.36, fontWeight: 700 }}>{sym.slice(0, 2)}</span>}
+    <span className="inline-flex shrink-0 items-center justify-center rounded-full" style={{ width: size, height: size, border: `1.5px solid ${c}`, background: `${c}14` }}>
+      <span style={{ color: c, fontSize: size * 0.36, fontWeight: 700 }}>{sym.replace(/[^A-Z0-9]/gi, "").slice(0, 2)}</span>
     </span>
   );
 }

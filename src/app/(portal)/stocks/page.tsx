@@ -2,14 +2,13 @@
 import { useMemo, useState } from "react";
 import { Search, X } from "lucide-react";
 import { useApi, Header, Pager, SymbolCell, Chg, Loading, Empty } from "@/components/ui";
-import { INDICES, SECTORS, compact, isRight, num } from "@/lib/market";
+import { INDICES, SECTORS, compact, isRight, num, type Quote } from "@/lib/market";
 
-type Stock = { symbol: string; name: string; sector: string; listed_in: string[]; price: number; change: number; change_percent: number; volume: number; high52: number; low52: number; ucap: number };
 
 export default function Stocks() {
-  const { data, loading } = useApi<{ stocks: Stock[] }>("/api/market/stocks", 120_000);
+  const { data, loading } = useApi<{ quotes: Quote[] }>("/api/market/quotes", 120_000);
   const [index, setIndex] = useState(""), [ind, setInd] = useState(""), [q, setQ] = useState(""), [page, setPage] = useState(1);
-  const all = data?.stocks ?? [];
+  const all = data?.quotes ?? [];
 
   const industries = useMemo(() => [...new Set(all.map((s) => s.sector).filter(Boolean))]
     .sort((a, b) => (SECTORS[a] ? 0 : 1) - (SECTORS[b] ? 0 : 1) || (SECTORS[a] ?? a).localeCompare(SECTORS[b] ?? b)), [all]);
@@ -17,7 +16,7 @@ export default function Stocks() {
   const rows = useMemo(() => {
     let r = all;
     if (!index && !ind && !q.trim()) r = r.filter((s) => !isRight(s.symbol));
-    if (index) r = r.filter((s) => s.listed_in?.includes(index));
+    if (index) r = r.filter((s) => s.indexKeys.includes(index));
     if (ind) r = r.filter((s) => s.sector === ind);
     const t = q.trim().toUpperCase();
     if (t) r = r.filter((s) => s.symbol.includes(t) || s.name.toUpperCase().includes(t));
@@ -48,14 +47,15 @@ export default function Stocks() {
         {loading && !data ? <Loading /> : (
           <div className="overflow-x-auto px-4">
             <table className="tbl">
-              <thead><tr>{["Symbol", "Company", "Price", "Change", "% Chg", "Volume", "52W High", "52W Low", "Upper Cap"].map((h) => <th key={h} className="th">{h}</th>)}</tr></thead>
+              <thead><tr>{["Symbol", "Company", "Sector", "Price", "Change", "% Chg", "Volume", "Market Cap", "P/E", "1Y Chg"].map((h) => <th key={h} className="th">{h}</th>)}</tr></thead>
               <tbody>
                 {rows.slice((pg - 1) * 50, pg * 50).map((s) => (
                   <tr key={s.symbol}>
-                    <td><SymbolCell q={{ symbol: s.symbol, indexKeys: s.listed_in }} size={32} /></td>
-                    <td className="sec max-w-[260px] truncate">{s.name}</td>
-                    <td>{num(s.price)}</td><td><Chg v={s.change} /></td><td><Chg v={s.change_percent * 100} pctVal /></td>
-                    <td>{compact(s.volume)}</td><td>{num(s.high52)}</td><td>{num(s.low52)}</td><td className="up">{num(s.ucap)}</td>
+                    <td><SymbolCell q={s} size={32} /></td>
+                    <td className="sec max-w-[240px] truncate">{s.name}</td>
+                    <td className="sec max-w-[150px] truncate text-xs">{SECTORS[s.sector] ?? "—"}</td>
+                    <td>{num(s.price)}</td><td><Chg v={s.change} /></td><td><Chg v={s.changePct * 100} pctVal /></td>
+                    <td>{compact(s.volume)}</td><td>{compact(s.mc)}</td><td>{s.pe > 0 ? s.pe.toFixed(1) : "—"}</td><td><Chg v={s.change1y * 100} pctVal /></td>
                   </tr>
                 ))}
               </tbody>
@@ -63,7 +63,7 @@ export default function Stocks() {
             {!rows.length && <Empty>No securities match the selected filters.</Empty>}
           </div>
         )}
-        <Pager page={pg} pages={pages} set={setPage} info={`Page ${pg} of ${pages} · ${all.filter((s) => s.price !== null).length} live · refreshes every 2 min`} />
+        <Pager page={pg} pages={pages} set={setPage} info={`Page ${pg} of ${pages} · ${all.length} securities · refreshes every 2 min`} />
       </div>
     </>
   );

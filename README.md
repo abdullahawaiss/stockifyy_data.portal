@@ -1,7 +1,7 @@
 # Stockifyy Data Portal
 
-Live Pakistan Stock Exchange portal — same pages, data and theme as **portal.stockifyy.com**.
-No database needed: users sign in with their Stockifyy account and the server fetches live data for them.
+Pakistan Stock Exchange portal. Independent: no database, no third-party account system.
+Market data comes from the public **PSX data portal** (dps.psx.com.pk); news from **Business Recorder** and **Dawn** RSS.
 
 ## Run
 
@@ -10,45 +10,35 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:3001 and sign in with your Stockifyy email and password.
-For production: `npm run build && npm start` (port 3000).
+Open http://localhost:3001 — in development the demo user `mufeez@gmail.com / 12345678` works without any setup.
 
-`.env.local` is optional — see `.env.example` (all values have safe defaults).
+## Deploy (Vercel)
 
-**Limit who can sign in:** set `ALLOWED_EMAILS=a@x.com,b@y.com` (in Vercel → Settings → Environment Variables). Empty = every Stockifyy account can sign in.
+Set one environment variable (Settings → Environment Variables), then redeploy:
 
-**Macro figures** (SBP rate, CPI, reserves, IMF, MPC calendar) are not available from the data API — update them in the `MANUAL FIGURES` block at the top of `src/app/(portal)/macro/page.tsx`.
+| Name | Example |
+|---|---|
+| `PORTAL_USERS` | `mufeez@gmail.com:12345678, ali@site.com:StrongPass1` |
+| `AUTH_SECRET` (optional) | any long random text |
+
+Without `PORTAL_USERS` nobody can sign in on the live site.
+To avoid storing a plain password, run `npm run hash-password -- "StrongPass1"` and use the output: `ali@site.com:scrypt$...`.
 
 ## Pages
 
-| Route | Page |
-|---|---|
-| `/dashboard` | Market overview, index cards, intraday chart, gainers/losers/active |
-| `/macro` | Macro dashboard — IMF, SBP rate, reserves, PKR impact, CPEC stocks |
-| `/stocks` | All PSX securities with index/industry filters |
-| `/stocks/[symbol]` | Stock detail — overview, peers, compare, financials, fundamentals, shareholders, insider trades, news, announcements |
-| `/watchlist` | Your watchlist (grouped by sector) |
-| `/indices` | Sector wheel and top points contributors |
-| `/heatmap` | Market heatmap and sector performance |
-| `/screener` | Stock screener |
-| `/news` | Market and general news |
+Dashboard · Macro · Stocks · Stock detail (overview, peers, compare, financials, fundamentals, news, announcements) · Watchlist · Indices · Heatmap · Screener · News
+
+- **Watchlist** is saved in each user's browser.
+- **Macro figures** that PSX does not publish (SBP rate, CPI, reserves, IMF, gold, oil) are in the `MANUAL FIGURES` block at the top of `src/app/(portal)/macro/page.tsx`.
+- PSX's free site has no intraday chart, shareholding or insider-trade data, so those are not shown.
 
 ## Structure
 
 ```
-src/
-  lib/auth.ts            server-only: sign-in, session cookie, data fetch
-  lib/market.ts          formatting, sectors, logos
-  app/api/auth           login / signup / reset / logout
-  app/api/[...path]      whitelisted, signed-in-only data proxy
-  app/(portal)/*         the pages
-  components/            shell (sidebar/ticker), ui, charts, login page
-  proxy.ts               redirects signed-out visitors to /login
+src/lib/psx.ts         server: reads PSX pages + news RSS (cached 30s–10min)
+src/lib/auth.ts        server: users from PORTAL_USERS, signed httpOnly cookie
+src/lib/market.ts      shared types and formatting
+src/lib/watchlist.ts   browser watchlist
+src/app/api/*          login/logout and read-only market data (signed-in only)
+src/app/(portal)/*     pages
 ```
-
-## Security
-
-- Session stored in an `httpOnly`, `sameSite=lax` (and `secure` in production) cookie — never readable by page scripts.
-- Data proxy only allows a fixed list of read endpoints (+ watchlist add/remove), requires a session, and rejects cross-origin writes.
-- Login is rate-limited per IP; strict CSP, `X-Frame-Options: DENY`, `nosniff`, HSTS in production.
-- No secrets in the repo (the Supabase anon key is public by design).

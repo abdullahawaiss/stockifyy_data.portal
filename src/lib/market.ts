@@ -1,13 +1,12 @@
-// Shared, client-safe market helpers: types, sector names, formatting, logos.
-import logos from "./logos.json";
+// Shared, client-safe market helpers: types, sector names, formatting.
 
 export type Quote = {
-  symbol: string; name: string; price: number; open: number; high: number; low: number;
-  change: number; changePct: number; volume: number; high52: number; low52: number; lastClose: number;
-  eps: number; dps: number; sector: string; indexKeys: string[]; xd: boolean; xb: boolean; xr: boolean;
-  mc: number; sharesOut: number; bvps: number; roe: number; pat: number;
+  symbol: string; name: string; price: number; change: number; changePct: number; volume: number; lastClose: number;
+  sector: string; indexKeys: string[]; mc: number; pe: number; eps: number; divYield: number; dps: number;
+  change1y: number; freeFloat: number; vol30: number; points: number; weight: number;
 };
-export type Index = { key: string; label: string; current: number; change: number; changePct: number };
+export type Index = { key: string; label: string; current: number; change: number; changePct: number; high: number; low: number };
+export type Member = { symbol: string; name: string; ldcp: number; price: number; change: number; changePct: number; weight: number; points: number; volume: number; freeFloatM: number; mcapM: number };
 
 export const INDICES = [
   { key: "KSE100", label: "KSE-100" }, { key: "KSE30", label: "KSE-30" }, { key: "KMI30", label: "KMI-30" },
@@ -18,12 +17,6 @@ export const SECTORS: Record<string, string> = {"0801":"Automobiles","0802":"Aut
 export const SECTORS_SHORT: Record<string, string> = {...SECTORS,"0802":"Auto Parts","0806":"Closed-End MF","0813":"Inv. Companies","0815":"Leasing","0816":"Leather","0820":"Oil & Gas Expl.","0821":"Oil & Gas Mktg.","0828":"Technology","0834":"Vanaspati"};
 export const SECTORS_LONG: Record<string, string> = {...SECTORS,"0801":"Automobile Assembler","0802":"Automobile Parts & Accessories","0803":"Cable & Electrical Goods","0809":"Fertilizer","0810":"Food & Personal Care Products","0819":"Modarabas","0820":"Oil & Gas Exploration Companies","0821":"Oil & Gas Marketing Companies","0823":"Pharmaceutical","0824":"Power Generation & Distribution","0826":"Sugar & Allied Industries","0828":"Technology & Communication","0831":"Woollen","0834":"Vanaspati & Allied Industries","0835":"Steel - Alloy","0836":"Real Estate Investment Trust"};
 export const sector = (code?: string) => SECTORS[code ?? ""] ?? "Other";
-
-const CDN = "https://d1ehrfgrja6bld.cloudfront.net/company_logos/";
-export function logoUrl(sym: string): string | null {
-  const v = (logos as Record<string, string | number>)[sym];
-  return v === undefined ? null : CDN + (v === 1 ? sym : v) + ".svg";
-}
 
 // ── Formatting ──
 const nf = (d: number) => new Intl.NumberFormat("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });

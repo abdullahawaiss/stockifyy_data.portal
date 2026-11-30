@@ -5,5 +5,5 @@ import Shell from "@/components/shell";
 export default async function PortalLayout({ children }: { children: React.ReactNode }) {
   const session = await getSession();
   if (!session) redirect("/login");
-  return <Shell email={session.user.email}>{children}</Shell>;
+  return <Shell email={session.email}>{children}</Shell>;
 }

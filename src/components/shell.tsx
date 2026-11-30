@@ -4,7 +4,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { LayoutGrid, Globe, TrendingUp, BookMarked, Activity, Grid2x2, SlidersHorizontal, Newspaper, Moon, Sun, LogOut, Menu, X, User, TrendingDown } from "lucide-react";
 import { useApi } from "./ui";
-import { num, sign } from "@/lib/market";
+import { num, sign, type Quote } from "@/lib/market";
 
 const NAV = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutGrid },
@@ -19,11 +19,11 @@ const NAV = [
 
 const DISCLAIMER = "Stockifyy (Pvt.) Ltd. reserves the right to determine the criteria under which users may access its platform and services. Stockifyy and its owners/affiliates shall not be liable for any damages arising from performance failures, errors, omissions, interruptions, delays, computer viruses, communication failures, or unauthorized access to user accounts. Users are solely responsible for maintaining the confidentiality of their credentials; Stockifyy is not responsible for any loss or misuse resulting from compromised passwords. All content, data, and analysis presented on this platform represent informational views only and should not be construed as investment advice. Users are advised to exercise independent judgment when making investment decisions — investments discussed may not be suitable for all investors. Stockifyy does not warrant the timeliness, accuracy, or completeness of data, nor does it guarantee any specific investment outcome, profit, or protection from loss. Stockifyy reserves the right to suspend or terminate accounts of users who violate its terms of service or proprietary rights, in addition to pursuing any necessary legal remedies.";
 
-type Ticker = { symbol: string; price: number; change: number; changePct: number };
 
 function TickerBar() {
-  const { data } = useApi<{ tickers: Ticker[] }>("/api/market/tickers", 60_000);
-  const list = data?.tickers ?? [];
+  const { data } = useApi<{ quotes: Quote[] }>("/api/market/quotes", 120_000);
+  // Actively traded KSE-100 stocks, alphabetically
+  const list = (data?.quotes ?? []).filter((q) => q.volume > 0 && q.indexKeys.includes("KSE100")).sort((a, b) => a.symbol.localeCompare(b.symbol));
   return (
     <div className="flex h-14 min-w-0 flex-1 items-center overflow-hidden">
       <span className="flex h-full shrink-0 items-center gap-1.5 px-3 text-[11px] font-bold up" style={{ borderRight: "1px solid var(--bg-border)" }}>
@@ -113,7 +113,7 @@ export default function Shell({ email, children }: { email: string; children: Re
           <div className="mx-auto max-w-[1600px] p-4 lg:p-4">{children}</div>
           <footer className="mt-4 px-4 py-5 text-[11px]" style={{ borderTop: "1px solid var(--bg-border)" }}>
             <p className="sec pb-3" style={{ borderBottom: "1px solid var(--bg-border)" }}>
-              Market data provided by <a href="https://www.capitalstake.com" target="_blank" rel="noreferrer" className="brand underline">Capital Stake</a>. Data is for informational purposes only.
+              Market data from <a href="https://dps.psx.com.pk" target="_blank" rel="noreferrer" className="brand underline">Pakistan Stock Exchange</a> (may be delayed). News from Business Recorder and Dawn. Data is for informational purposes only.
             </p>
             <p className="label mt-3 !text-[11px]">Disclaimer</p>
             <p className="sec mt-1.5 leading-relaxed">{DISCLAIMER}</p>

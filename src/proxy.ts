@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 
-const PUBLIC = ["/login", "/register", "/forgot-password", "/auth/callback"];
+const PUBLIC = ["/login"];
 
 // Redirect visitors without a session cookie to the login page (APIs check the session themselves).
 export function proxy(req: NextRequest) {

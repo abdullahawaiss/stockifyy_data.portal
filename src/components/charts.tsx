@@ -108,3 +108,34 @@ export function heat(pct: number) {
   if (p >= 5) return "#14532d"; if (p >= 2.5) return "#15803d"; if (p >= 1) return "#22c55e"; if (p >= 0) return "#4ade80";
   if (p > -1) return "#f87171"; if (p > -2.5) return "#ef4444"; if (p > -5) return "#dc2626"; return "#991b1b";
 }
+
+/** Diverging bars: stocks adding (green, top) and removing (red, bottom) index points. */
+export function ContribChart({ items, onPick, max: maxBars = 15 }: { items: { s: string; pts: number }[]; onPick?: (s: string) => void; max?: number }) {
+  const sorted = [...items].filter((x) => x.pts !== 0).sort((a, b) => Math.abs(b.pts) - Math.abs(a.pts));
+  const g = sorted.filter((x) => x.pts > 0).slice(0, maxBars), l = sorted.filter((x) => x.pts < 0).slice(0, maxBars);
+  const max = Math.max(...g.map((x) => x.pts), ...l.map((x) => -x.pts), 1e-9), n = Math.max(g.length, l.length, 1);
+  if (!sorted.length) return <div className="muted py-16 text-center text-sm">No index movement yet</div>;
+  return (
+    <div className="overflow-x-auto">
+      <svg viewBox={`0 0 ${70 + n * 72} 380`} className="mt-2 w-full min-w-[640px]">
+        <defs>
+          <linearGradient id="gUp" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#22c55e" /><stop offset="1" stopColor="#166534" /></linearGradient>
+          <linearGradient id="gDn" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#ef4444" /><stop offset="1" stopColor="#7f1d1d" /></linearGradient>
+        </defs>
+        <line x1={60} x2={70 + n * 72} y1={190} y2={190} stroke="#fea500" />
+        <text x={0} y={30} fontSize={10} fill="var(--text-secondary)">+{max.toFixed(2)}</text><text x={0} y={355} fontSize={10} fill="var(--text-secondary)">-{max.toFixed(2)}</text>
+        {Array.from({ length: n }).map((_, i) => {
+          const a = g[i], b = l[i], x = 75 + i * 72, ha = a ? (a.pts / max) * 160 : 0, hb = b ? (-b.pts / max) * 160 : 0;
+          return <g key={i}>
+            {a && <g className="cursor-pointer" onClick={() => onPick?.(a.s)}><rect x={x} y={190 - ha} width={54} height={ha} rx={3} fill="url(#gUp)" />
+              <text x={x + 27} y={170 - ha} fontSize={10} textAnchor="middle" fontWeight={700} fill="var(--up)">+{a.pts.toFixed(2)}</text>
+              <text x={x + 27} y={181 - ha} fontSize={9} textAnchor="middle" fontWeight={700} fill="var(--text-primary)">{a.s}</text></g>}
+            {b && <g className="cursor-pointer" onClick={() => onPick?.(b.s)}><rect x={x} y={190} width={54} height={hb} rx={3} fill="url(#gDn)" />
+              <text x={x + 27} y={202 + hb} fontSize={10} textAnchor="middle" fontWeight={700} fill="var(--down)">{b.pts.toFixed(2)}</text>
+              <text x={x + 27} y={213 + hb} fontSize={9} textAnchor="middle" fontWeight={700} fill="var(--text-primary)">{b.s}</text></g>}
+          </g>;
+        })}
+      </svg>
+    </div>
+  );
+}

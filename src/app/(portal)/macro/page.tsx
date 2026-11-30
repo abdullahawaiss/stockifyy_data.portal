@@ -5,12 +5,11 @@ import { TrendingUp, DollarSign, Landmark, Percent, Wallet, ArrowLeftRight, Send
 import { useApi, Logo, Loading } from "@/components/ui";
 import { num, isShariah, type Index, type Quote } from "@/lib/market";
 
-type Pt = { value: number; change: number } | null;
-type Macro = { usdPkr: Pt; wti: Pt; gold: Pt; brent: Pt; fetchedAt: string };
+type Macro = { usdPkr: number | null; fetchedAt: string };
 
 // ════════════════════════════════════════════════════════════════════════════
 // MANUAL FIGURES — update these when SBP / PBS / IMF publish new numbers.
-// (Live values — KSE-100, USD/PKR, Gold, WTI and stock prices — update by themselves.)
+// (Live values — KSE-100, USD/PKR and stock prices — update by themselves.)
 // ════════════════════════════════════════════════════════════════════════════
 const RATE = { value: "12.00%", effective: "Effective Oct 27, 2026", last: "+50bps", lastNote: "Hike · MPC Oct 26, 2026 (9–1 vote)", lastUp: true, card: "MPC Oct 26, 2026 — Hike 50bps", corridor: "11%–13%", corridorNote: "Rate corridor: 11.00%–13.00%." };
 const CARDS = {
@@ -19,6 +18,8 @@ const CARDS = {
   currentAccount: ["−$0.85B", "SBP — Jul–Oct FY27 deficit (Oct: +$39M surplus)"],
   gdp: ["3.70%", "Real GDP growth — latest estimate"],
   remittances: ["$3.9B", "SBP — Oct 2026 workers' remittances (USD bn)"],
+  gold: [3697.6, "International spot price — Nov 30, 2026"] as [number, string], // USD per troy ounce
+  wti: [84.09, "WTI crude — Nov 30, 2026"] as [number, string],              // USD per barrel
 };
 const ALERT = { title: "IMF 4th EFF Review — Staff-Level Agreement Reached, ~$1.0B Pending Board Approval", text: "Banking, Cement, and Fertilizer stocks historically rally on tranche approvals. SBP reserves at $21.57B (Nov 6, 2026) — supported by IMF and other inflows." };
 const RESERVES_NOTE = "Source: SBP weekly liquid FX reserves (latest week ended Nov 06, 2026).";
@@ -84,16 +85,16 @@ export default function MacroPage() {
   const next = MPC.find((r) => new Date(r[0] + "T23:59:59") >= today);
   const days = next ? Math.ceil((new Date(next[0]).getTime() - today.getTime()) / 864e5) : 0;
   const mdate = (d: string) => new Date(d + "T00:00:00").toLocaleDateString("en-US", { month: "short", day: "2-digit", year: "numeric" });
-  const usd = m?.usdPkr?.value ?? 0;
+  const usd = m?.usdPkr ?? 0;
   const live = (v: number) => <span className={v >= 0 ? "up" : "down"}>{v >= 0 ? "+" : ""}{v.toFixed(2)}% today</span>;
 
   const cards: [ReactNode, string, ReactNode, ReactNode, string][] = [
     [<TrendingUp key="i" size={20} />, "KSE-100", kse ? num(kse.current) : "—", kse ? live(kse.changePct * 100) : "", "g"],
-    [<DollarSign key="i" size={20} />, "USD / PKR", usd ? num(usd) : "—", "Live — open.er-api.com", "o"],
+    [<DollarSign key="i" size={20} />, "USD / PKR", usd ? num(usd) : "—", "Live exchange rate", "o"],
     [<Landmark key="i" size={20} />, "SBP Policy Rate", RATE.value, RATE.card, "o"],
     [<Percent key="i" size={20} />, "CPI Inflation", CARDS.cpi[0], CARDS.cpi[1], "o"],
-    [<TrendingUp key="i" size={20} />, "Gold (per oz)", m?.gold ? "$" + num(m.gold.value) : "—", m?.gold ? <>{live(m.gold.change)} · ≈ Rs {num(m.gold.value * usd * 0.375, 0)} per tola</> : "", "g"],
-    [<TrendingUp key="i" size={20} />, "WTI Crude", m?.wti ? "$" + num(m.wti.value) : "—", m?.wti ? live(m.wti.change) : "", "g"],
+    [<TrendingUp key="i" size={20} />, "Gold (per oz)", "$" + num(CARDS.gold[0]), <>{CARDS.gold[1]}{usd ? <> · ≈ Rs {num(CARDS.gold[0] * usd * 0.375, 0)} per tola</> : null}</>, "g"],
+    [<TrendingUp key="i" size={20} />, "WTI Crude", "$" + num(CARDS.wti[0]), CARDS.wti[1], "g"],
     [<Wallet key="i" size={20} />, "Forex Reserves", CARDS.forex[0], CARDS.forex[1], "o"],
     [<ArrowLeftRight key="i" size={20} />, "Current Account", CARDS.currentAccount[0], CARDS.currentAccount[1], CARDS.currentAccount[0].startsWith("−") ? "r" : "g"],
     [<TrendingUp key="i" size={20} />, "GDP Growth", CARDS.gdp[0], CARDS.gdp[1], "o"],
@@ -121,7 +122,7 @@ export default function MacroPage() {
       <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
         <div><h1 className="text-xl font-bold">Pakistan Macro Dashboard</h1><p className="sec text-sm">IMF · SBP · PKR · Oil · Inflation — all in one place</p></div>
         <div className="sec flex items-center gap-2 text-xs"><RefreshCw size={12} />Updated: {m ? pkt(m.fetchedAt) : "—"}
-          <span className="up rounded-full px-2 py-0.5 font-semibold" style={{ background: "rgba(22,163,74,.1)" }}>● 9 Live</span></div>
+          <span className="up rounded-full px-2 py-0.5 font-semibold" style={{ background: "rgba(22,163,74,.1)" }}>● 3 Live</span></div>
       </div>
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">

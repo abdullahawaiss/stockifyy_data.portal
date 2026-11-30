@@ -8,7 +8,7 @@ export default function News() {
   const [kind, setKind] = useState<"market" | "other">("market");
   const [range, setRange] = useState<"today" | "week" | "all">("today");
   const [q, setQ] = useState("");
-  const { data, loading, reload } = useApi<{ data: Article[] }>(`/api/market/${kind === "market" ? "news" : "news-general"}?range=${range}`, 300_000);
+  const { data, loading, reload } = useApi<{ data: Article[] }>(`/api/market/news?kind=${kind}&range=${range}`, 300_000);
   const list = useMemo(() => {
     const s = q.trim().toLowerCase();
     return (data?.data ?? []).filter((a) => !s || a.title.toLowerCase().includes(s) || a.description?.toLowerCase().includes(s));

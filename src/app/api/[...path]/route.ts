@@ -1,60 +1,33 @@
 import { NextRequest, NextResponse } from "next/server";
-import { unstable_cache } from "next/cache";
-import { getSession, saveSession, upstream, type Session } from "@/lib/auth";
+import { getSession } from "@/lib/auth";
+import { psx, marketStatus, INDEX_KEYS } from "@/lib/psx";
 
-// Only these upstream endpoints may be reached through the proxy.
-const ALLOWED = /^(market\/[A-Za-z0-9_-]+(\/overview)?|stock\/[A-Za-z0-9_-]+\/(intraday|profile|peers|statement|announcements|insider|news|payouts)|watchlist|proxy\/pdf)$/;
+const json = (data: unknown, status = 200) => NextResponse.json(data, { status, headers: { "cache-control": "private, no-store" } });
 
-// Market data is the same for every user, so it is cached once and shared
-// (Vercel Data Cache): seconds to keep each kind of response.
-function ttl(path: string) {
-  if (path === "watchlist" || path === "proxy/pdf") return 0;               // per-user / binary
-  if (/^stock\/[^/]+\/(profile|statement|peers|announcements|insider|payouts)$/.test(path)) return 600;
-  if (/^market\/(news|news-general|macro)$|^stock\/[^/]+\/news$/.test(path)) return 300;
-  return 20;                                                                  // live prices, indices, intraday
-}
-
-type Res = { status: number; type: string; body: string };
-async function fetchUp(target: string, s: Session): Promise<Res> {
-  const r = await upstream(target, s);
-  const body = await r.text();
-  if (!r.ok) throw new Error(String(r.status)); // never cache errors
-  return { status: r.status, type: r.headers.get("content-type") || "application/json", body };
-}
-
-const json = (error: string, status: number) => NextResponse.json({ error }, { status });
-
-async function handle(req: NextRequest, { params }: { params: Promise<{ path: string[] }> }) {
-  const path = (await params).path.join("/");
-  if (!ALLOWED.test(path)) return json("Not found", 404);
-  if (req.method !== "GET") {
-    if (path !== "watchlist") return json("Method not allowed", 405);
-    const origin = req.headers.get("origin");
-    if (origin && new URL(origin).host !== req.headers.get("host")) return json("Bad origin", 403);
-  }
-
-  const session = await getSession(true);
-  if (!session) return json("Unauthorized", 401);
-
-  const target = path + req.nextUrl.search;
-  const seconds = req.method === "GET" ? ttl(path) : 0;
+// Read-only market data for signed-in users. Everything comes from public PSX pages and news RSS.
+export async function GET(req: NextRequest, { params }: { params: Promise<{ path: string[] }> }) {
+  if (!(await getSession())) return json({ error: "Unauthorized" }, 401);
+  const [a, b, c] = (await params).path;
+  const q = req.nextUrl.searchParams;
   try {
-    if (seconds) {
-      const r = await unstable_cache(() => fetchUp(target, session), ["up", target], { revalidate: seconds })();
-      return new NextResponse(r.body, { headers: { "content-type": r.type, "cache-control": "private, no-store" } });
+    if (a === "market") {
+      if (b === "status") return json(marketStatus());
+      if (b === "indices") return json({ indices: await psx.indices() });
+      if (b === "quotes") return json({ quotes: await psx.quotes() });
+      if (b === "macro") return json(await psx.macro());
+      if (b === "members" && INDEX_KEYS.includes(c as (typeof INDEX_KEYS)[number])) return json({ members: await psx.members(c) });
+      if (b === "news") {
+        const kind = q.get("kind") === "other" ? "other" : "market", range = q.get("range");
+        const since = range === "today" ? Date.now() - 864e5 : range === "week" ? Date.now() - 7 * 864e5 : 0;
+        return json({ data: (await psx.news(kind)).filter((x) => +new Date(x.date) >= since) });
+      }
     }
-    const res = await upstream(target, session, {
-      method: req.method,
-      headers: req.method === "GET" ? {} : { "content-type": "application/json" },
-      body: req.method === "GET" ? undefined : await req.text(),
-    });
-    if (res.status === 401) { await saveSession(null); return json("Unauthorized", 401); }
-    return new NextResponse(await res.arrayBuffer(), { status: res.status, headers: { "content-type": res.headers.get("content-type") || "application/json", "cache-control": "private, no-store" } });
-  } catch (e) {
-    const code = Number((e as Error).message);
-    if (code === 401) { await saveSession(null); return json("Unauthorized", 401); }
-    return json("Data service unavailable", code >= 400 && code < 600 ? code : 502);
+    if (a === "stock" && b && /^[A-Z0-9-]{1,15}$/i.test(b)) {
+      const co = await psx.company(b.toUpperCase());
+      return co ? json({ data: co }) : json({ error: "Not found" }, 404);
+    }
+  } catch {
+    return json({ error: "PSX data is temporarily unavailable. Please try again shortly." }, 502);
   }
+  return json({ error: "Not found" }, 404);
 }
-
-export { handle as GET, handle as POST, handle as DELETE };
