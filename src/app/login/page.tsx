@@ -1,7 +1,3 @@
-import { redirect } from "next/navigation";
-
-// The old admin-login page has been superseded.
-// All users (admins and clients) authenticate at /auth/login.
-export default function OldLoginPage() {
-  redirect("/auth/login");
-}
+import AuthPage from "@/components/auth-page";
+export const metadata = { title: "Sign in" };
+export default function Page() { return <AuthPage mode="login" />; }
