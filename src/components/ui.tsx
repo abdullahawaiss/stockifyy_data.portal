@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useState, useCallback, type ReactNode } from "react";
+import { useEffect, useRef, useState, useCallback, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight, ArrowUpDown, ArrowDown, ArrowUp, TrendingUp, TrendingDown } from "lucide-react";
 import { isShariah, num, pct, sign, tone } from "@/lib/market";
 
@@ -27,9 +27,12 @@ async function getJson(url: string, maxAge: number) {
 export function useApi<T>(url: string | null, refreshMs = 0) {
   const [data, setData] = useState<T | null>(() => (url ? (store.get(url)?.data as T) ?? null : null));
   const [loading, setLoading] = useState(!!url && !store.has(url ?? ""));
+  // Ignore answers that arrive after the URL has changed (e.g. switching index quickly).
+  const current = useRef(url);
+  current.current = url;
   const load = useCallback(async (force = false) => {
     if (!url) return;
-    try { setData((await getJson(url, force ? 0 : 15_000)) as T); } catch { /* keep last data */ } finally { setLoading(false); }
+    try { const d = (await getJson(url, force ? 0 : 15_000)) as T; if (current.current === url) setData(d); } catch { /* keep last data */ } finally { if (current.current === url) setLoading(false); }
   }, [url]);
   useEffect(() => {
     if (!url) return;
