@@ -4,25 +4,43 @@ import { useEffect, useState, useCallback, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight, ArrowUpDown, ArrowDown, ArrowUp, TrendingUp, TrendingDown } from "lucide-react";
 import { logoUrl, isShariah, num, pct, sign, tone } from "@/lib/market";
 
-/** Fetch JSON from our API, optionally re-polling. Sends the user to /login if the session expired. */
+// Browser-side cache shared by all pages: switching pages shows data instantly,
+// identical requests made at the same time are sent only once.
+const store = new Map<string, { t: number; data: unknown }>();
+const inflight = new Map<string, Promise<unknown>>();
+async function getJson(url: string, maxAge: number) {
+  const hit = store.get(url);
+  if (hit && Date.now() - hit.t < maxAge) return hit.data;
+  if (!inflight.has(url)) {
+    inflight.set(url, fetch(url).then(async (r) => {
+      if (r.status === 401) { location.href = "/login?next=" + encodeURIComponent(location.pathname); throw new Error("401"); }
+      if (!r.ok) throw new Error(String(r.status));
+      const data = await r.json();
+      store.set(url, { t: Date.now(), data });
+      return data;
+    }).finally(() => inflight.delete(url)));
+  }
+  return inflight.get(url);
+}
+
+/** Fetch JSON from our API (cached), optionally re-polling. */
 export function useApi<T>(url: string | null, refreshMs = 0) {
-  const [data, setData] = useState<T | null>(null);
-  const [loading, setLoading] = useState(!!url);
-  const load = useCallback(async () => {
+  const [data, setData] = useState<T | null>(() => (url ? (store.get(url)?.data as T) ?? null : null));
+  const [loading, setLoading] = useState(!!url && !store.has(url ?? ""));
+  const load = useCallback(async (force = false) => {
     if (!url) return;
-    try {
-      const r = await fetch(url, { cache: "no-store" });
-      if (r.status === 401) { location.href = "/login?next=" + encodeURIComponent(location.pathname); return; }
-      if (r.ok) setData(await r.json());
-    } catch { /* keep last data */ } finally { setLoading(false); }
+    try { setData((await getJson(url, force ? 0 : 15_000)) as T); } catch { /* keep last data */ } finally { setLoading(false); }
   }, [url]);
   useEffect(() => {
-    setLoading(!!url); load();
+    if (!url) return;
+    const cached = store.get(url);
+    setData((cached?.data as T) ?? null); setLoading(!cached);
+    load();
     if (!refreshMs) return;
-    const id = setInterval(load, refreshMs);
+    const id = setInterval(() => load(true), refreshMs);
     return () => clearInterval(id);
   }, [load, refreshMs, url]);
-  return { data, loading, reload: load };
+  return { data, loading, reload: () => load(true) };
 }
 
 const PALETTE = ["#f59e0b", "#3b82f6", "#10b981", "#8b5cf6", "#ec4899", "#14b8a6", "#ef4444", "#6366f1", "#84cc16", "#f97316"];
